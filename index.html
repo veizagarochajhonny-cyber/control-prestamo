@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Control y Consulta de Préstamos (Bs.)</title>
+  <style>
+    :root {
+      --primary: #1a73e8;
+      --whatsapp: #128c7e;
+      --success: #188038;
+      --danger: #d93025;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #202124;
+      --muted: #5f6368;
+      --border: #dadce0;
+    }
+
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); }
+    .container { max-width: 480px; margin: 0 auto; }
+
+    .header { text-align: center; margin-bottom: 16px; }
+    .header h1 { font-size: 1.3rem; margin: 0; color: var(--primary); }
+    .header p { font-size: 0.85rem; color: var(--muted); margin: 4px 0 0; }
+
+    .badge-view {
+      display: inline-block;
+      background: #e8f0fe;
+      color: var(--primary);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-top: 6px;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+
+    .balance-box { text-align: center; background: linear-gradient(135deg, #1a73e8, #0d47a1); color: white; }
+    .balance-label { font-size: 0.85rem; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px; }
+    .balance-amount { font-size: 2.3rem; font-weight: 700; margin: 6px 0; }
+    .balance-sub { font-size: 0.85rem; opacity: 0.9; display: flex; justify-content: space-around; margin-top: 12px; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 10px; }
+
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: var(--muted); }
+    input {
+      width: 100%;
+      padding: 12px;
+      font-size: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    input:focus { border-color: var(--primary); }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+    .checkbox-row input { width: auto; margin: 0; }
+
+    button {
+      width: 100%;
+      padding: 13px;
+      font-size: 1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    button:active { opacity: 0.8; }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-success { background: var(--success); color: white; }
+    .btn-wa {
+      background: var(--whatsapp);
+      color: white;
+      padding: 7px 10px;
+      font-size: 0.8rem;
+      width: auto;
+      margin-top: 6px;
+      border-radius: 6px;
+    }
+    .btn-outline { background: transparent; border: 1px solid var(--danger); color: var(--danger); margin-top: 10px; font-size: 0.85rem; padding: 9px; }
+
+    .history-title { font-size: 1rem; font-weight: 700; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; }
+    .history-list { list-style: none; padding: 0; margin: 0; }
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 0;
+      border-bottom: 1px solid #eee;
+    }
+    .history-item:last-child { border-bottom: none; }
+    .item-info { display: flex; flex-direction: column; }
+    .item-note { font-weight: 600; font-size: 0.95rem; }
+    .item-date { font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
+    .item-amount { font-weight: 700; color: var(--success); font-size: 1rem; text-align: right; flex-shrink: 0; }
+    .item-rem { font-size: 0.75rem; color: var(--muted); display: block; font-weight: 400; margin-top: 2px; }
+    .empty-msg { text-align: center; color: var(--muted); font-size: 0.9rem; padding: 16px 0; }
+    .notice { font-size: 0.78rem; color: var(--muted); background: #f8f9fa; padding: 10px; border-radius: 8px; margin-bottom: 12px; border: 1px solid var(--border); }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1>Control de Préstamos (Bs.)</h1>
+    <p id="clientHeader">Sin préstamo activo</p>
+    <span id="clientModeBadge" class="badge-view hidden">Vista de consulta para el cliente</span>
+  </div>
+
+  <!-- CONFIGURACIÓN DE NUEVO PRÉSTAMO -->
+  <div id="setupCard" class="card">
+    <label for="clientName">Nombre del cliente</label>
+    <input type="text" id="clientName" placeholder="Ej. Juan Pérez">
+
+    <label for="clientPhone">WhatsApp del cliente (con código de país, sin +)</label>
+    <input type="tel" id="clientPhone" placeholder="Ej. 59171234567">
+
+    <label for="initialTotal">Monto total a cobrar (con interés) en Bs.</label>
+    <input type="number" id="initialTotal" step="0.01" placeholder="Ej. 1500.00">
+
+    <label for="publicBaseUrl">URL pública de esta app (opcional, para links externos)</label>
+    <input type="url" id="publicBaseUrl" placeholder="Ej. https://tuusuario.github.io/prestamos/">
+
+    <button class="btn-primary" onclick="iniciarPrestamo()">Iniciar Préstamo</button>
+  </div>
+
+  <!-- PANEL ACTIVO DEL PRÉSTAMO -->
+  <div id="activePanel" class="hidden">
+    <div class="card balance-box">
+      <div class="balance-label">Saldo Pendiente por Pagar</div>
+      <div class="balance-amount" id="pendingDisplay">Bs. 0.00</div>
+      <div class="balance-sub">
+        <span>Total Inicial: <strong id="initialDisplay">Bs. 0.00</strong></span>
+        <span>Abonado: <strong id="paidDisplay">Bs. 0.00</strong></span>
+      </div>
+    </div>
+
+    <!-- REGISTRAR ABONO (SOLO EN MODO ADMINISTRADOR) -->
+    <div id="adminControls" class="card">
+      <label for="paymentAmount">Monto del abono en Bs.</label>
+      <input type="number" id="paymentAmount" step="0.01" placeholder="Ej. 250.00">
+
+      <label for="paymentNote">Detalle / Observación (Opcional)</label>
+      <input type="text" id="paymentNote" placeholder="Ej. Pago semana 1 / QR">
+
+      <div class="checkbox-row">
+        <input type="checkbox" id="autoWhatsapp" checked>
+        <label for="autoWhatsapp" style="margin:0; font-weight:500; color:var(--text);">
+          Abrir WhatsApp con comprobante y link al registrar
+        </label>
+      </div>
+
+      <button class="btn-success" onclick="registrarAbono()">Registrar Abono</button>
+    </div>
+
+    <!-- HISTORIAL CON FECHA Y HORA -->
+    <div class="card">
+      <div class="history-title">
+        <span>Historial de Abonos</span>
+        <span id="countBadge" style="font-size: 0.8rem; color: var(--muted);">0 pagos</span>
+      </div>
+      <ul class="history-list" id="historyList"></ul>
+      <div id="adminFooter">
+        <button class="btn-outline" onclick="reiniciarTodo()">Cerrar / Nuevo Préstamo</button>
+      </div>
+      <div id="clientFooter" class="hidden">
+        <p class="notice">Este enlace muestra el estado actualizado al momento de generarse el último comprobante.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'prestamo_bs_link_data';
+
+  function formatoBs(num) {
+    return 'Bs. ' + Number(num).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function obtenerFechaHora() {
+    const ahora = new Date();
+    const fecha = ahora.toLocaleDateString('es-BO', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const hora = ahora.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    return `${fecha} - ${hora}`;
+  }
+
+  function limpiarTelefono(tel) {
+    return (tel || '').replace(/\D/g, '');
+  }
+
+  function codificarEstado(datos) {
+    const payload = {
+      c: datos.cliente,
+      t: datos.montoTotal,
+      f: datos.fechaInicio,
+      a: datos.abonos.map(item => ({
+        m: item.monto,
+        n: item.nota,
+        fh: item.fechaHora,
+        s: item.saldoRestante
+      }))
+    };
+    const jsonStr = JSON.stringify(payload);
+    const bytes = new TextEncoder().encode(jsonStr);
+    let binario = '';
+    bytes.forEach(b => { binario += String.fromCharCode(b); });
+    return btoa(binario).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function decodificarHash() {
+    const hash = window.location.hash || '';
+    if (!hash.startsWith('#consulta=')) return null;
+    try {
+      let base64 = hash.slice('#consulta='.length).replace(/-/g, '+').replace(/_/g, '/');
+      while (base64.length % 4) base64 += '=';
+      const binario = atob(base64);
+      const bytes = new Uint8Array(binario.length);
+      for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
+      const jsonStr = new TextDecoder().decode(bytes);
+      const p = JSON.parse(jsonStr);
+      return {
+        cliente: p.c,
+        montoTotal: Number(p.t),
+        fechaInicio: p.f,
+        abonos: (p.a || []).map((item, idx) => ({
+          id: idx + 1,
+          monto: Number(item.m),
+          nota: item.n,
+          fechaHora: item.fh,
+          saldoRestante: Number(item.s)
+        }))
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function obtenerUrlConsulta(datos) {
+    const baseInput = (datos.baseUrl || '').trim();
+    const base = baseInput
+      ? baseInput.split('#')[0]
+      : (window.location.href.split('#')[0]);
+    return `${base}#consulta=${codificarEstado(datos)}`;
+  }
+
+  const datosDesdeLink = decodificarHash();
+  const esModoConsulta = Boolean(datosDesdeLink);
+  let prestamo = esModoConsulta
+    ? datosDesdeLink
+    : (JSON.parse(localStorage.getItem(STORAGE_KEY)) || null);
+
+  function armarMensajeAbono(abono) {
+    const linkConsulta = obtenerUrlConsulta(prestamo);
+    return [
+      `Hola *${prestamo.cliente}*, se registró tu abono:`,
+      `• *Monto abonado:* ${formatoBs(abono.monto)}`,
+      `• *Fecha y hora:* ${abono.fechaHora}`,
+      `• *Detalle:* ${abono.nota}`,
+      `• *Saldo que aún debes:* ${formatoBs(abono.saldoRestante)}`,
+      `• *Ver historial y saldo:* ${linkConsulta}`
+    ].join('\n');
+  }
+
+  function abrirWhatsApp(abono) {
+    const texto = encodeURIComponent(armarMensajeAbono(abono));
+    const telefono = limpiarTelefono(prestamo.telefono);
+    const url = telefono
+      ? `https://wa.me/${telefono}?text=${texto}`
+      : `https://wa.me/?text=${texto}`;
+    window.open(url, '_blank');
+  }
+
+  function guardarDatos() {
+    if (!esModoConsulta) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(prestamo));
+    }
+    renderizar();
+  }
+
+  function iniciarPrestamo() {
+    const cliente = document.getElementById('clientName').value.trim() || 'Cliente';
+    const telefono = limpiarTelefono(document.getElementById('clientPhone').value);
+    const total = parseFloat(document.getElementById('initialTotal').value);
+    const baseUrl = document.getElementById('publicBaseUrl').value.trim();
+
+    if (isNaN(total) || total <= 0) {
+      alert('Por favor ingresa un monto total válido mayor a 0.');
+      return;
+    }
+
+    prestamo = {
+      cliente: cliente,
+      telefono: telefono,
+      baseUrl: baseUrl,
+      montoTotal: total,
+      fechaInicio: obtenerFechaHora(),
+      abonos: []
+    };
+
+    guardarDatos();
+  }
+
+  function registrarAbono() {
+    if (esModoConsulta || !prestamo) return;
+
+    const montoInput = document.getElementById('paymentAmount');
+    const notaInput = document.getElementById('paymentNote');
+    const autoWa = document.getElementById('autoWhatsapp').checked;
+    const monto = parseFloat(montoInput.value);
+
+    if (isNaN(monto) || monto <= 0) {
+      alert('Ingresa un monto válido para descontar.');
+      return;
+    }
+
+    const totalAbonado = prestamo.abonos.reduce((acc, item) => acc + item.monto, 0);
+    const saldoActual = prestamo.montoTotal - totalAbonado;
+
+    if (monto > saldoActual) {
+      alert(`El abono (${formatoBs(monto)}) supera el saldo pendiente (${formatoBs(saldoActual)}).`);
+      return;
+    }
+
+    const nuevoSaldo = saldoActual - monto;
+    const nuevoAbono = {
+      id: Date.now(),
+      monto: monto,
+      nota: notaInput.value.trim() || 'Abono parcial',
+      fechaHora: obtenerFechaHora(),
+      saldoRestante: nuevoSaldo
+    };
+
+    prestamo.abonos.unshift(nuevoAbono);
+    montoInput.value = '';
+    notaInput.value = '';
+    guardarDatos();
+
+    if (autoWa) {
+      abrirWhatsApp(nuevoAbono);
+    }
+  }
+
+  function reenviarAbono(id) {
+    if (esModoConsulta || !prestamo) return;
+    const abono = prestamo.abonos.find(item => item.id === id);
+    if (abono) {
+      abrirWhatsApp(abono);
+    }
+  }
+
+  function reiniciarTodo() {
+    if (esModoConsulta) return;
+    if (confirm('¿Seguro que deseas cerrar este préstamo y empezar uno nuevo?')) {
+      localStorage.removeItem(STORAGE_KEY);
+      prestamo = null;
+      renderizar();
+    }
+  }
+
+  function renderizar() {
+    const setupCard = document.getElementById('setupCard');
+    const activePanel = document.getElementById('activePanel');
+    const clientHeader = document.getElementById('clientHeader');
+    const badge = document.getElementById('clientModeBadge');
+    const adminControls = document.getElementById('adminControls');
+    const adminFooter = document.getElementById('adminFooter');
+    const clientFooter = document.getElementById('clientFooter');
+
+    badge.classList.toggle('hidden', !esModoConsulta);
+    adminControls.classList.toggle('hidden', esModoConsulta);
+    adminFooter.classList.toggle('hidden', esModoConsulta);
+    clientFooter.classList.toggle('hidden', !esModoConsulta);
+
+    if (!prestamo) {
+      setupCard.classList.remove('hidden');
+      activePanel.classList.add('hidden');
+      clientHeader.textContent = 'Sin préstamo activo';
+      return;
+    }
+
+    setupCard.classList.add('hidden');
+    activePanel.classList.remove('hidden');
+    const telInfo = (!esModoConsulta && prestamo.telefono) ? ` | WA: +${prestamo.telefono}` : '';
+    clientHeader.textContent = `Cliente: ${prestamo.cliente}${telInfo}`;
+
+    const totalAbonado = prestamo.abonos.reduce((acc, item) => acc + item.monto, 0);
+    const saldoPendiente = Math.max(0, prestamo.montoTotal - totalAbonado);
+
+    document.getElementById('pendingDisplay').textContent = formatoBs(saldoPendiente);
+    document.getElementById('initialDisplay').textContent = formatoBs(prestamo.montoTotal);
+    document.getElementById('paidDisplay').textContent = formatoBs(totalAbonado);
+    document.getElementById('countBadge').textContent = `${prestamo.abonos.length} pago(s)`;
+
+    const list = document.getElementById('historyList');
+    list.innerHTML = '';
+
+    if (prestamo.abonos.length === 0) {
+      list.innerHTML = '<li class="empty-msg">Aún no se han registrado abonos.</li>';
+      return;
+    }
+
+    prestamo.abonos.forEach(abono => {
+      const li = document.createElement('li');
+      li.className = 'history-item';
+      const botonWa = esModoConsulta
+        ? ''
+        : `<button class="btn-wa" onclick="reenviarAbono(${abono.id})">Enviar WhatsApp</button>`;
+      li.innerHTML = `
+        <div class="item-info">
+          <span class="item-note">${abono.nota}</span>
+          <span class="item-date">📅 ${abono.fechaHora}</span>
+        </div>
+        <div class="item-amount">
+          - ${formatoBs(abono.monto)}
+          <span class="item-rem">Debe aún: ${formatoBs(abono.saldoRestante)}</span>
+          ${botonWa}
+        </div>
+      `;
+      list.appendChild(li);
+    });
+  }
+
+  renderizar();
+</script>
+</body>
+</html>
