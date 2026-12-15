@@ -418,16 +418,17 @@
     function construirMensajeWhatsapp(prestamo, ultimoAbono) {
       const linkConsulta = construirLinkConsulta(prestamo);
       return [
-        `Estimado/a ${prestamo.cliente}, le compartimos el comprobante de su pago registrado:`,
-        `------------------------------`,
-        `• Abono recibido: ${formatoBs(ultimoAbono.monto)}`,
-        `• Fecha y hora: ${ultimoAbono.fechaHora}`,
-        `• Concepto / Detalle: ${ultimoAbono.detalle}`,
-        `• Saldo pendiente: ${formatoBs(prestamo.saldo)}`,
-        `------------------------------`,
-        `Consulte aquí su historial completo y saldo actualizado (solo lectura):`,
-        `${linkConsulta}`,
-        `Muchas gracias por su puntualidad.`
+        `💰 *Control de Préstamos - Comprobante*`,
+        ``,
+        `Hola *${prestamo.cliente}*, se registró un nuevo abono:`,
+        ``,
+        `📝 *Detalle:* ${ultimoAbono.detalle}`,
+        `💵 *Monto abonado:* ${formatoBs(ultimoAbono.monto)}`,
+        `📌 *Saldo Total:* ${formatoBs(prestamo.saldo)}`,
+        `🕒 *Fecha y hora:* ${ultimoAbono.fechaHora}`,
+        ``,
+        `📲 *Ver detalle e historial de cuenta aquí:*`,
+        `${linkConsulta}`
       ].join("\n");
     }
 
