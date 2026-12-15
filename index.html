@@ -498,7 +498,7 @@
             <button type="submit" class="btn-success">Registrar Abono</button>
           </form>
 
-          <button id="btnDarBaja" type="button" class="btn-warning">Dar de Baja (Cliente Canceló)</button>
+          <button id="btnDarBaja" type="button" class="btn-warning hidden">Dar de Baja (Cliente Canceló)</button>
           <button id="btnVolverLista" type="button" class="btn-secondary">Ver Todos los Clientes</button>
         </div>
 
@@ -768,21 +768,18 @@
 
     function construirMensajeWhatsapp(prestamo, ultimoAbono) {
       const linkConsulta = construirLinkConsulta(prestamo);
-      const estadoTexto = prestamo.saldo <= 0
-        ? "Préstamo cancelado por completo"
-        : `Saldo pendiente: ${formatoBs(prestamo.saldo)}`;
 
       return [
-        `*COMPROBANTE DE ABONO (Bs.)*`,
-        `Hola *${prestamo.cliente}*, registramos tu pago:`,
-        `• *Abono:* ${formatoBs(ultimoAbono.monto)}`,
-        `• *Fecha y hora:* ${ultimoAbono.fechaHora}`,
-        `• *Detalle:* ${ultimoAbono.detalle}`,
-        `• *Total del préstamo:* ${formatoBs(prestamo.total)}`,
-        `• *Total abonado:* ${formatoBs(prestamo.totalAbonado)}`,
-        `• *${estadoTexto}*`,
+        `👑💰 *Control de Préstamos - Comprobante*`,
         ``,
-        `Consulta tu saldo e historial aquí (solo lectura):`,
+        `Hola *${prestamo.cliente}*, se registró un nuevo abono:`,
+        ``,
+        `📝 *Detalle:* ${ultimoAbono.detalle}`,
+        `💵 *Monto abonado:* ${formatoBs(ultimoAbono.monto)}`,
+        `📌 *Saldo Total:* ${formatoBs(prestamo.saldo)}`,
+        `🕒 *Fecha y hora:* ${ultimoAbono.fechaHora}`,
+        ``,
+        `➡️📱 *Ver detalle e historial de cuenta aquí:*`,
         `${linkConsulta}`
       ].join("\n");
     }
@@ -1024,21 +1021,23 @@
       panelFormularioNuevo.classList.add("hidden");
       panelDetalleCliente.classList.remove("hidden");
 
+      const saldoCero = Number(prestamo.saldo) <= 0;
       const badge = document.getElementById("detEstadoBadge");
+
       if (prestamo.estado === "baja") {
         badge.className = "badge badge-baja";
         badge.textContent = prestamo.fechaBaja ? `Dado de baja (${prestamo.fechaBaja})` : "Dado de baja";
         btnDarBaja.classList.add("hidden");
         formAbono.classList.add("hidden");
-      } else if (prestamo.saldo <= 0) {
+      } else if (saldoCero) {
         badge.className = "badge badge-ok";
-        badge.textContent = "Cancelado por completo — Listo para dar de baja";
+        badge.textContent = "Cancelado por completo (Bs. 0,00) — Listo para dar de baja";
         btnDarBaja.classList.remove("hidden");
         formAbono.classList.add("hidden");
       } else {
         badge.className = "badge";
         badge.textContent = "Préstamo activo";
-        btnDarBaja.classList.remove("hidden");
+        btnDarBaja.classList.add("hidden");
         formAbono.classList.remove("hidden");
       }
 
@@ -1090,11 +1089,12 @@
       if (idx === -1) return;
 
       const actual = clientes[idx];
-      const aviso = actual.saldo > 0
-        ? `Aún tiene un saldo pendiente de ${formatoBs(actual.saldo)}. ¿Deseas dar de baja a ${actual.cliente} de todas formas?`
-        : `¿Confirmas dar de baja a ${actual.cliente} por haber terminado de cancelar?`;
+      if (Number(actual.saldo) > 0) {
+        alert("Solo puedes dar de baja a un cliente cuando su monto adeudado sea Bs. 0,00.");
+        return;
+      }
 
-      if (!confirm(aviso)) return;
+      if (!confirm(`¿Confirmas dar de baja a ${actual.cliente} porque ya canceló todo su saldo?`)) return;
 
       actual.estado = "baja";
       actual.fechaBaja = fechaHoraActual();
