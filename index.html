@@ -68,6 +68,11 @@
       margin-bottom: 10px;
     }
 
+    .badge-ok {
+      background: #e6f6ec;
+      color: var(--success);
+    }
+
     label {
       display: block;
       font-size: 0.88rem;
@@ -108,7 +113,7 @@
       border: none;
       border-radius: 10px;
       cursor: pointer;
-      margin-top: 14px;
+      margin-top: 12px;
     }
 
     .btn-primary {
@@ -119,6 +124,11 @@
     .btn-success {
       background: var(--success);
       color: #fff;
+    }
+
+    .btn-secondary {
+      background: #eef2f8;
+      color: var(--text);
     }
 
     .btn-outline {
@@ -134,6 +144,56 @@
       font-size: 0.85rem;
       background: var(--success);
       color: #fff;
+    }
+
+    .btn-mini-danger {
+      width: auto;
+      margin-top: 6px;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      background: #fff;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+    }
+
+    .cliente-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-top: 10px;
+      background: #fcfdff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .cliente-item:hover {
+      border-color: var(--primary);
+      background: #f6f9ff;
+    }
+
+    .cliente-nombre {
+      font-size: 1.02rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .cliente-meta {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .cliente-derecha {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .cliente-saldo {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--primary-dark);
     }
 
     .saldo-box {
@@ -221,7 +281,7 @@
       color: var(--muted);
       font-size: 0.9rem;
       text-align: center;
-      padding: 12px 0;
+      padding: 14px 0;
     }
 
     .hidden {
@@ -259,9 +319,18 @@
 
     <!-- VISTA DE ADMINISTRACIÓN -->
     <section id="vistaAdmin">
-      <div class="card">
+      <!-- LISTA DE CLIENTES REGISTRADOS -->
+      <div id="panelLista" class="card">
         <h1>Control de Préstamos (Bs.)</h1>
-        <p id="adminSubtitulo" class="subtitle">Registra préstamos y abonos parciales en Bolivianos.</p>
+        <p class="subtitle">Selecciona un cliente para cobrar o registra uno nuevo.</p>
+        <button id="btnIrNuevoCliente" type="button" class="btn-primary">+ Agregar Nuevo Cliente</button>
+        <div id="listaClientes"></div>
+      </div>
+
+      <!-- FORMULARIO PARA AGREGAR NUEVO CLIENTE -->
+      <div id="panelFormularioNuevo" class="card hidden">
+        <h1>Nuevo Cliente / Préstamo</h1>
+        <p class="subtitle">Se guardará en tu lista de clientes en Bs.</p>
 
         <form id="formInicio">
           <label for="nombreCliente">Nombre del cliente</label>
@@ -273,10 +342,18 @@
           <label for="montoTotal">Monto total a cobrar (con interés) en Bs.</label>
           <input id="montoTotal" type="number" step="0.01" min="0.01" placeholder="Ej. 18000" required />
 
-          <button type="submit" class="btn-primary">Iniciar Préstamo</button>
+          <button type="submit" class="btn-primary">Guardar y Abrir Préstamo</button>
         </form>
 
-        <div id="panelActivo" class="hidden">
+        <button id="btnCancelarNuevo" type="button" class="btn-secondary">Volver a la Lista de Clientes</button>
+      </div>
+
+      <!-- DETALLE Y COBRO DEL CLIENTE SELECCIONADO -->
+      <div id="panelDetalleCliente" class="hidden">
+        <div class="card">
+          <h1 id="detTituloCliente">Cliente</h1>
+          <p id="detSubtituloCliente" class="subtitle"></p>
+
           <div class="saldo-box">
             <div class="saldo-label">Saldo pendiente por pagar</div>
             <div id="admSaldo" class="saldo-monto">Bs. 0,00</div>
@@ -300,30 +377,39 @@
 
             <button type="submit" class="btn-success">Registrar Abono</button>
           </form>
-        </div>
-      </div>
 
-      <div id="cardHistorialAdmin" class="card hidden">
-        <div class="historial-header">
-          <h2>Historial de Abonos</h2>
-          <span id="admConteo" class="pago-fecha">0 pago(s)</span>
+          <button id="btnVolverLista" type="button" class="btn-secondary">Ver Todos los Clientes</button>
         </div>
-        <div id="admHistorial"></div>
-        <button id="btnNuevoPrestamo" type="button" class="btn-outline">Cerrar / Nuevo Préstamo</button>
+
+        <div class="card">
+          <div class="historial-header">
+            <h2>Historial de Abonos</h2>
+            <span id="admConteo" class="pago-fecha">0 pago(s)</span>
+          </div>
+          <div id="admHistorial"></div>
+        </div>
       </div>
     </section>
   </div>
 
   <script>
-    const STORAGE_KEY = "control_prestamo_bs_activo_v1";
+    const STORAGE_KEY = "control_prestamo_bs_clientes_v2";
+    const LEGACY_STORAGE_KEY = "control_prestamo_bs_activo_v1";
 
     const vistaCliente = document.getElementById("vistaCliente");
     const vistaAdmin = document.getElementById("vistaAdmin");
+    const panelLista = document.getElementById("panelLista");
+    const listaClientes = document.getElementById("listaClientes");
+    const panelFormularioNuevo = document.getElementById("panelFormularioNuevo");
+    const panelDetalleCliente = document.getElementById("panelDetalleCliente");
+
     const formInicio = document.getElementById("formInicio");
-    const panelActivo = document.getElementById("panelActivo");
     const formAbono = document.getElementById("formAbono");
-    const cardHistorialAdmin = document.getElementById("cardHistorialAdmin");
-    const btnNuevoPrestamo = document.getElementById("btnNuevoPrestamo");
+    const btnIrNuevoCliente = document.getElementById("btnIrNuevoCliente");
+    const btnCancelarNuevo = document.getElementById("btnCancelarNuevo");
+    const btnVolverLista = document.getElementById("btnVolverLista");
+
+    let clienteSeleccionadoId = null;
 
     function formatoBs(valor) {
       const num = Number(valor) || 0;
@@ -418,17 +504,12 @@
     function construirMensajeWhatsapp(prestamo, ultimoAbono) {
       const linkConsulta = construirLinkConsulta(prestamo);
       return [
-        `💰 *Control de Préstamos - Comprobante*`,
-        ``,
-        `Hola *${prestamo.cliente}*, se registró un nuevo abono:`,
-        ``,
-        `📝 *Detalle:* ${ultimoAbono.detalle}`,
-        `💵 *Monto abonado:* ${formatoBs(ultimoAbono.monto)}`,
-        `📌 *Saldo Total:* ${formatoBs(prestamo.saldo)}`,
-        `🕒 *Fecha y hora:* ${ultimoAbono.fechaHora}`,
-        ``,
-        `📲 *Ver detalle e historial de cuenta aquí:*`,
-        `${linkConsulta}`
+        `Hola ${prestamo.cliente}, se registró tu abono:`,
+        `• Monto abonado: ${formatoBs(ultimoAbono.monto)}`,
+        `• Fecha y hora: ${ultimoAbono.fechaHora}`,
+        `• Detalle: ${ultimoAbono.detalle}`,
+        `• Saldo que aún debes: ${formatoBs(prestamo.saldo)}`,
+        `• Ver historial y saldo: ${linkConsulta}`
       ].join("\n");
     }
 
@@ -440,22 +521,53 @@
       window.open(urlWa, "_blank", "noopener,noreferrer");
     }
 
-    function guardarPrestamoLocal(prestamo) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(prestamo));
-    }
-
-    function cargarPrestamoLocal() {
+    function cargarClientes() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return null;
-        return JSON.parse(raw);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+
+        // Migra un préstamo previo si existía en la versión anterior
+        const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (legacyRaw) {
+          const legacy = JSON.parse(legacyRaw);
+          if (legacy && legacy.cliente) {
+            const migrado = [{
+              id: "cli_" + Date.now(),
+              cliente: legacy.cliente,
+              whatsapp: legacy.whatsapp || "",
+              total: Number(legacy.total) || 0,
+              totalAbonado: Number(legacy.totalAbonado) || 0,
+              saldo: Number(legacy.saldo) || 0,
+              abonos: Array.isArray(legacy.abonos) ? legacy.abonos : []
+            }];
+            guardarClientes(migrado);
+            localStorage.removeItem(LEGACY_STORAGE_KEY);
+            return migrado;
+          }
+        }
+        return [];
       } catch (e) {
-        return null;
+        return [];
       }
     }
 
-    function limpiarPrestamoLocal() {
-      localStorage.removeItem(STORAGE_KEY);
+    function guardarClientes(clientes) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(clientes));
+    }
+
+    function buscarClientePorId(id) {
+      return cargarClientes().find(c => c.id === id) || null;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
     function renderHistorial(contenedor, abonos, permitirWhatsapp, prestamoActual) {
@@ -502,14 +614,6 @@
       }
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
     function renderVistaCliente(datos) {
       vistaAdmin.classList.add("hidden");
       vistaCliente.classList.remove("hidden");
@@ -523,26 +627,89 @@
       renderHistorial(document.getElementById("cliHistorial"), datos.abonos, false, null);
     }
 
-    function renderVistaAdmin(prestamo) {
+    function mostrarListaClientes() {
+      clienteSeleccionadoId = null;
       vistaCliente.classList.add("hidden");
       vistaAdmin.classList.remove("hidden");
+      panelLista.classList.remove("hidden");
+      panelFormularioNuevo.classList.add("hidden");
+      panelDetalleCliente.classList.add("hidden");
 
-      if (!prestamo) {
-        formInicio.classList.remove("hidden");
-        panelActivo.classList.add("hidden");
-        cardHistorialAdmin.classList.add("hidden");
-        document.getElementById("adminSubtitulo").textContent =
-          "Registra préstamos y abonos parciales en Bolivianos.";
+      const clientes = cargarClientes();
+      if (!clientes.length) {
+        listaClientes.innerHTML = `<div class="empty-msg">Aún no tienes clientes registrados. Toca "+ Agregar Nuevo Cliente" para comenzar.</div>`;
         return;
       }
 
-      formInicio.classList.add("hidden");
-      panelActivo.classList.remove("hidden");
-      cardHistorialAdmin.classList.remove("hidden");
+      listaClientes.innerHTML = clientes
+        .map(c => {
+          const wa = c.whatsapp ? `WA: +${escapeHtml(c.whatsapp)}` : "Sin WhatsApp";
+          const estadoBadge = c.saldo <= 0
+            ? `<span class="badge badge-ok">Pagado</span>`
+            : `<span class="badge">Pendiente</span>`;
 
-      const waTexto = prestamo.whatsapp ? ` | WA: +${prestamo.whatsapp}` : "";
-      document.getElementById("adminSubtitulo").textContent =
-        `Cliente: ${prestamo.cliente}${waTexto}`;
+          return `
+            <div class="cliente-item" data-id="${escapeHtml(c.id)}">
+              <div>
+                ${estadoBadge}
+                <div class="cliente-nombre">${escapeHtml(c.cliente)}</div>
+                <div class="cliente-meta">${wa} • ${c.abonos.length} abono(s)</div>
+              </div>
+              <div class="cliente-derecha">
+                <div class="cliente-meta">Debe:</div>
+                <div class="cliente-saldo">${formatoBs(c.saldo)}</div>
+                <button type="button" class="btn-mini-danger" data-del="${escapeHtml(c.id)}">Eliminar</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      listaClientes.querySelectorAll(".cliente-item").forEach(item => {
+        item.addEventListener("click", () => {
+          const id = item.getAttribute("data-id");
+          abrirDetalleCliente(id);
+        });
+      });
+
+      listaClientes.querySelectorAll("[data-del]").forEach(btnDel => {
+        btnDel.addEventListener("click", e => {
+          e.stopPropagation();
+          const id = btnDel.getAttribute("data-del");
+          const actualizados = cargarClientes().filter(c => c.id !== id);
+          guardarClientes(actualizados);
+          mostrarListaClientes();
+        });
+      });
+    }
+
+    function mostrarFormularioNuevo() {
+      clienteSeleccionadoId = null;
+      vistaCliente.classList.add("hidden");
+      vistaAdmin.classList.remove("hidden");
+      panelLista.classList.add("hidden");
+      panelFormularioNuevo.classList.remove("hidden");
+      panelDetalleCliente.classList.add("hidden");
+      formInicio.reset();
+    }
+
+    function abrirDetalleCliente(id) {
+      const prestamo = buscarClientePorId(id);
+      if (!prestamo) {
+        mostrarListaClientes();
+        return;
+      }
+
+      clienteSeleccionadoId = prestamo.id;
+      vistaCliente.classList.add("hidden");
+      vistaAdmin.classList.remove("hidden");
+      panelLista.classList.add("hidden");
+      panelFormularioNuevo.classList.add("hidden");
+      panelDetalleCliente.classList.remove("hidden");
+
+      const waTexto = prestamo.whatsapp ? `WA: +${prestamo.whatsapp}` : "Sin WhatsApp";
+      document.getElementById("detTituloCliente").textContent = prestamo.cliente;
+      document.getElementById("detSubtituloCliente").textContent = waTexto;
 
       document.getElementById("admSaldo").textContent = formatoBs(prestamo.saldo);
       document.getElementById("admTotal").textContent = `Total Inicial: ${formatoBs(prestamo.total)}`;
@@ -551,6 +718,10 @@
 
       renderHistorial(document.getElementById("admHistorial"), prestamo.abonos, true, prestamo);
     }
+
+    btnIrNuevoCliente.addEventListener("click", mostrarFormularioNuevo);
+    btnCancelarNuevo.addEventListener("click", mostrarListaClientes);
+    btnVolverLista.addEventListener("click", mostrarListaClientes);
 
     formInicio.addEventListener("submit", e => {
       e.preventDefault();
@@ -561,6 +732,7 @@
       if (!cliente || !(total > 0)) return;
 
       const nuevoPrestamo = {
+        id: "cli_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
         cliente,
         whatsapp,
         total: Number(total.toFixed(2)),
@@ -569,16 +741,23 @@
         abonos: []
       };
 
-      guardarPrestamoLocal(nuevoPrestamo);
+      const clientes = cargarClientes();
+      clientes.unshift(nuevoPrestamo);
+      guardarClientes(clientes);
+
       formInicio.reset();
-      renderVistaAdmin(nuevoPrestamo);
+      abrirDetalleCliente(nuevoPrestamo.id);
     });
 
     formAbono.addEventListener("submit", e => {
       e.preventDefault();
-      const actual = cargarPrestamoLocal();
-      if (!actual) return;
+      if (!clienteSeleccionadoId) return;
 
+      const clientes = cargarClientes();
+      const idx = clientes.findIndex(c => c.id === clienteSeleccionadoId);
+      if (idx === -1) return;
+
+      const actual = clientes[idx];
       const monto = Number(Number(document.getElementById("montoAbono").value).toFixed(2));
       const detalleInput = document.getElementById("detalleAbono").value.trim();
       const enviarWa = document.getElementById("autoWhatsapp").checked;
@@ -602,20 +781,17 @@
       actual.totalAbonado = nuevoAbonado;
       actual.saldo = nuevoSaldo;
 
-      guardarPrestamoLocal(actual);
+      clientes[idx] = actual;
+      guardarClientes(clientes);
+
       formAbono.reset();
       document.getElementById("autoWhatsapp").checked = enviarWa;
-      renderVistaAdmin(actual);
+      abrirDetalleCliente(actual.id);
 
       if (enviarWa) {
         const mensaje = construirMensajeWhatsapp(actual, registro);
         abrirWhatsappConMensaje(actual.whatsapp, mensaje);
       }
-    });
-
-    btnNuevoPrestamo.addEventListener("click", () => {
-      limpiarPrestamoLocal();
-      renderVistaAdmin(null);
     });
 
     function inicializarApp() {
@@ -628,7 +804,7 @@
           return;
         }
       }
-      renderVistaAdmin(cargarPrestamoLocal());
+      mostrarListaClientes();
     }
 
     window.addEventListener("hashchange", inicializarApp);
