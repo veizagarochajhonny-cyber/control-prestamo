@@ -12,6 +12,7 @@
       --primary-dark: #1548a6;
       --success: #1b873f;
       --danger: #b91c1c;
+      --warning: #b45309;
       --text: #182230;
       --muted: #5b687a;
       --border: #dce3ee;
@@ -57,6 +58,26 @@
       text-align: center;
     }
 
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .user-pill {
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: #eef2f8;
+      padding: 6px 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
     .badge {
       display: inline-block;
       background: #e8effd;
@@ -73,6 +94,11 @@
       color: var(--success);
     }
 
+    .badge-baja {
+      background: #fef3c7;
+      color: var(--warning);
+    }
+
     label {
       display: block;
       font-size: 0.88rem;
@@ -86,7 +112,9 @@
     }
 
     input[type="text"],
-    input[type="number"] {
+    input[type="number"],
+    input[type="email"],
+    input[type="password"] {
       width: 100%;
       padding: 12px;
       font-size: 1rem;
@@ -131,10 +159,25 @@
       color: var(--text);
     }
 
+    .btn-warning {
+      background: #fef3c7;
+      color: var(--warning);
+      border: 1px solid #fde68a;
+    }
+
     .btn-outline {
       background: #fff;
       color: var(--danger);
       border: 1px solid #fecaca;
+    }
+
+    .btn-small-ghost {
+      width: auto;
+      margin-top: 0;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      background: #eef2f8;
+      color: var(--text);
     }
 
     .btn-wa-small {
@@ -154,6 +197,26 @@
       background: #fff;
       color: var(--danger);
       border: 1px solid #fecaca;
+    }
+
+    .filter-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .filter-btn {
+      flex: 1;
+      margin-top: 0;
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      background: #eef2f8;
+      color: var(--muted);
+    }
+
+    .filter-btn.active {
+      background: var(--primary);
+      color: #fff;
     }
 
     .cliente-item {
@@ -277,6 +340,14 @@
       margin-top: 3px;
     }
 
+    .error-msg {
+      color: var(--danger);
+      font-size: 0.86rem;
+      font-weight: 600;
+      margin-top: 10px;
+      text-align: center;
+    }
+
     .empty-msg {
       color: var(--muted);
       font-size: 0.9rem;
@@ -317,13 +388,61 @@
       </div>
     </section>
 
+    <!-- VISTA DE REGISTRO / INICIO DE SESIÓN -->
+    <section id="vistaAuth" class="hidden">
+      <div class="card">
+        <h1>Control de Préstamos (Bs.)</h1>
+        <p id="authSubtitulo" class="subtitle"></p>
+
+        <!-- REGISTRO INICIAL -->
+        <form id="formRegistro" class="hidden">
+          <label for="regCorreo">Correo electrónico</label>
+          <input id="regCorreo" type="email" placeholder="tu@correo.com" required autocomplete="email" />
+
+          <label for="regPassword">Contraseña (mínimo 6 caracteres)</label>
+          <input id="regPassword" type="password" minlength="6" placeholder="Crea una contraseña" required autocomplete="new-password" />
+
+          <label for="regPassword2">Confirmar contraseña</label>
+          <input id="regPassword2" type="password" minlength="6" placeholder="Repite tu contraseña" required autocomplete="new-password" />
+
+          <div id="regError" class="error-msg hidden"></div>
+          <button type="submit" class="btn-primary">Crear Cuenta y Entrar</button>
+        </form>
+
+        <!-- INICIO DE SESIÓN -->
+        <form id="formLogin" class="hidden">
+          <label for="loginCorreo">Correo electrónico</label>
+          <input id="loginCorreo" type="email" placeholder="tu@correo.com" required autocomplete="email" />
+
+          <label for="loginPassword">Contraseña</label>
+          <input id="loginPassword" type="password" placeholder="Tu contraseña" required autocomplete="current-password" />
+
+          <div id="loginError" class="error-msg hidden"></div>
+          <button type="submit" class="btn-primary">Iniciar Sesión</button>
+          <button id="btnResetCuenta" type="button" class="btn-outline">Cambiar / Restablecer Cuenta en este Equipo</button>
+        </form>
+      </div>
+    </section>
+
     <!-- VISTA DE ADMINISTRACIÓN -->
-    <section id="vistaAdmin">
+    <section id="vistaAdmin" class="hidden">
+      <div class="topbar">
+        <span id="usuarioActualTexto" class="user-pill"></span>
+        <button id="btnCerrarSesion" type="button" class="btn-small-ghost">Cerrar Sesión</button>
+      </div>
+
       <!-- LISTA DE CLIENTES REGISTRADOS -->
       <div id="panelLista" class="card">
         <h1>Control de Préstamos (Bs.)</h1>
         <p class="subtitle">Selecciona un cliente para cobrar o registra uno nuevo.</p>
         <button id="btnIrNuevoCliente" type="button" class="btn-primary">+ Agregar Nuevo Cliente</button>
+
+        <div class="filter-row">
+          <button id="filtroActivos" type="button" class="filter-btn active">Activos</button>
+          <button id="filtroBaja" type="button" class="filter-btn">Dados de baja</button>
+          <button id="filtroTodos" type="button" class="filter-btn">Todos</button>
+        </div>
+
         <div id="listaClientes"></div>
       </div>
 
@@ -351,6 +470,7 @@
       <!-- DETALLE Y COBRO DEL CLIENTE SELECCIONADO -->
       <div id="panelDetalleCliente" class="hidden">
         <div class="card">
+          <div id="detEstadoBadge" class="badge">Pendiente</div>
           <h1 id="detTituloCliente">Cliente</h1>
           <p id="detSubtituloCliente" class="subtitle"></p>
 
@@ -378,6 +498,7 @@
             <button type="submit" class="btn-success">Registrar Abono</button>
           </form>
 
+          <button id="btnDarBaja" type="button" class="btn-warning">Dar de Baja (Cliente Canceló)</button>
           <button id="btnVolverLista" type="button" class="btn-secondary">Ver Todos los Clientes</button>
         </div>
 
@@ -393,13 +514,32 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "control_prestamo_bs_clientes_v2";
-    const LEGACY_STORAGE_KEY = "control_prestamo_bs_activo_v1";
+    const STORAGE_KEY = "control_prestamo_bs_clientes_v3";
+    const LEGACY_STORAGE_KEY_V2 = "control_prestamo_bs_clientes_v2";
+    const LEGACY_STORAGE_KEY_V1 = "control_prestamo_bs_activo_v1";
+    const AUTH_USER_KEY = "control_prestamo_auth_user_v1";
+    const AUTH_SESSION_KEY = "control_prestamo_auth_session_v1";
 
     const vistaCliente = document.getElementById("vistaCliente");
+    const vistaAuth = document.getElementById("vistaAuth");
     const vistaAdmin = document.getElementById("vistaAdmin");
+
+    const authSubtitulo = document.getElementById("authSubtitulo");
+    const formRegistro = document.getElementById("formRegistro");
+    const formLogin = document.getElementById("formLogin");
+    const regError = document.getElementById("regError");
+    const loginError = document.getElementById("loginError");
+    const btnResetCuenta = document.getElementById("btnResetCuenta");
+
+    const usuarioActualTexto = document.getElementById("usuarioActualTexto");
+    const btnCerrarSesion = document.getElementById("btnCerrarSesion");
+
     const panelLista = document.getElementById("panelLista");
     const listaClientes = document.getElementById("listaClientes");
+    const filtroActivos = document.getElementById("filtroActivos");
+    const filtroBaja = document.getElementById("filtroBaja");
+    const filtroTodos = document.getElementById("filtroTodos");
+
     const panelFormularioNuevo = document.getElementById("panelFormularioNuevo");
     const panelDetalleCliente = document.getElementById("panelDetalleCliente");
 
@@ -408,8 +548,10 @@
     const btnIrNuevoCliente = document.getElementById("btnIrNuevoCliente");
     const btnCancelarNuevo = document.getElementById("btnCancelarNuevo");
     const btnVolverLista = document.getElementById("btnVolverLista");
+    const btnDarBaja = document.getElementById("btnDarBaja");
 
     let clienteSeleccionadoId = null;
+    let filtroActual = "activos";
 
     function formatoBs(valor) {
       const num = Number(valor) || 0;
@@ -438,6 +580,129 @@
     function obtenerUrlBaseAutomatica() {
       return window.location.origin + window.location.pathname;
     }
+
+    async function hashCredencial(texto) {
+      if (window.crypto && window.crypto.subtle) {
+        const data = new TextEncoder().encode(texto);
+        const digest = await window.crypto.subtle.digest("SHA-256", data);
+        return Array.from(new Uint8Array(digest))
+          .map(b => b.toString(16).padStart(2, "0"))
+          .join("");
+      }
+      return btoa(unescape(encodeURIComponent(texto)));
+    }
+
+    function obtenerUsuarioRegistrado() {
+      try {
+        const raw = localStorage.getItem(AUTH_USER_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function tieneSesionActiva() {
+      const user = obtenerUsuarioRegistrado();
+      if (!user) return false;
+      return localStorage.getItem(AUTH_SESSION_KEY) === user.email;
+    }
+
+    function mostrarError(el, msg) {
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    function limpiarError(el) {
+      el.textContent = "";
+      el.classList.add("hidden");
+    }
+
+    function mostrarAuth() {
+      vistaCliente.classList.add("hidden");
+      vistaAdmin.classList.add("hidden");
+      vistaAuth.classList.remove("hidden");
+
+      const user = obtenerUsuarioRegistrado();
+      limpiarError(regError);
+      limpiarError(loginError);
+
+      if (!user) {
+        authSubtitulo.textContent = "Regístrate con tu correo y contraseña para usar la aplicación.";
+        formRegistro.classList.remove("hidden");
+        formLogin.classList.add("hidden");
+      } else {
+        authSubtitulo.textContent = "Inicia sesión con tu correo y contraseña registrados.";
+        formRegistro.classList.add("hidden");
+        formLogin.classList.remove("hidden");
+        document.getElementById("loginCorreo").value = user.email || "";
+        document.getElementById("loginPassword").value = "";
+      }
+    }
+
+    formRegistro.addEventListener("submit", async e => {
+      e.preventDefault();
+      limpiarError(regError);
+
+      const email = document.getElementById("regCorreo").value.trim().toLowerCase();
+      const pass1 = document.getElementById("regPassword").value;
+      const pass2 = document.getElementById("regPassword2").value;
+
+      if (!email) {
+        mostrarError(regError, "Ingresa un correo electrónico válido.");
+        return;
+      }
+      if (pass1.length < 6) {
+        mostrarError(regError, "La contraseña debe tener al menos 6 caracteres.");
+        return;
+      }
+      if (pass1 !== pass2) {
+        mostrarError(regError, "Las contraseñas no coinciden.");
+        return;
+      }
+
+      const passHash = await hashCredencial(`${email}::${pass1}`);
+      localStorage.setItem(AUTH_USER_KEY, JSON.stringify({ email, passHash }));
+      localStorage.setItem(AUTH_SESSION_KEY, email);
+
+      formRegistro.reset();
+      mostrarAdmin();
+    });
+
+    formLogin.addEventListener("submit", async e => {
+      e.preventDefault();
+      limpiarError(loginError);
+
+      const user = obtenerUsuarioRegistrado();
+      if (!user) {
+        mostrarAuth();
+        return;
+      }
+
+      const email = document.getElementById("loginCorreo").value.trim().toLowerCase();
+      const pass = document.getElementById("loginPassword").value;
+      const passHash = await hashCredencial(`${email}::${pass}`);
+
+      if (email !== user.email || passHash !== user.passHash) {
+        mostrarError(loginError, "Correo o contraseña incorrectos.");
+        return;
+      }
+
+      localStorage.setItem(AUTH_SESSION_KEY, user.email);
+      mostrarAdmin();
+    });
+
+    btnResetCuenta.addEventListener("click", () => {
+      const confirmar = confirm("¿Deseas borrar la cuenta registrada en este navegador para crear otra?");
+      if (!confirmar) return;
+      localStorage.removeItem(AUTH_USER_KEY);
+      localStorage.removeItem(AUTH_SESSION_KEY);
+      mostrarAuth();
+    });
+
+    btnCerrarSesion.addEventListener("click", () => {
+      localStorage.removeItem(AUTH_SESSION_KEY);
+      mostrarAuth();
+    });
 
     function codificarEstado(prestamo) {
       const payload = {
@@ -521,33 +786,50 @@
       window.open(urlWa, "_blank", "noopener,noreferrer");
     }
 
+    function normalizarCliente(c) {
+      return {
+        id: c.id || ("cli_" + Date.now() + "_" + Math.floor(Math.random() * 1000)),
+        cliente: c.cliente || "Cliente",
+        whatsapp: c.whatsapp || "",
+        total: Number(c.total) || 0,
+        totalAbonado: Number(c.totalAbonado) || 0,
+        saldo: Number(c.saldo) || 0,
+        estado: c.estado === "baja" ? "baja" : "activo",
+        fechaBaja: c.fechaBaja || "",
+        abonos: Array.isArray(c.abonos) ? c.abonos : []
+      };
+    }
+
     function cargarClientes() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) return parsed;
+          if (Array.isArray(parsed)) return parsed.map(normalizarCliente);
         }
 
-        // Migra un préstamo previo si existía en la versión anterior
-        const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
-        if (legacyRaw) {
-          const legacy = JSON.parse(legacyRaw);
-          if (legacy && legacy.cliente) {
-            const migrado = [{
-              id: "cli_" + Date.now(),
-              cliente: legacy.cliente,
-              whatsapp: legacy.whatsapp || "",
-              total: Number(legacy.total) || 0,
-              totalAbonado: Number(legacy.totalAbonado) || 0,
-              saldo: Number(legacy.saldo) || 0,
-              abonos: Array.isArray(legacy.abonos) ? legacy.abonos : []
-            }];
-            guardarClientes(migrado);
-            localStorage.removeItem(LEGACY_STORAGE_KEY);
-            return migrado;
+        const v2Raw = localStorage.getItem(LEGACY_STORAGE_KEY_V2);
+        if (v2Raw) {
+          const v2List = JSON.parse(v2Raw);
+          if (Array.isArray(v2List)) {
+            const migrados = v2List.map(normalizarCliente);
+            guardarClientes(migrados);
+            localStorage.removeItem(LEGACY_STORAGE_KEY_V2);
+            return migrados;
           }
         }
+
+        const v1Raw = localStorage.getItem(LEGACY_STORAGE_KEY_V1);
+        if (v1Raw) {
+          const v1 = JSON.parse(v1Raw);
+          if (v1 && v1.cliente) {
+            const migrados = [normalizarCliente(v1)];
+            guardarClientes(migrados);
+            localStorage.removeItem(LEGACY_STORAGE_KEY_V1);
+            return migrados;
+          }
+        }
+
         return [];
       } catch (e) {
         return [];
@@ -615,6 +897,7 @@
     }
 
     function renderVistaCliente(datos) {
+      vistaAuth.classList.add("hidden");
       vistaAdmin.classList.add("hidden");
       vistaCliente.classList.remove("hidden");
 
@@ -627,26 +910,47 @@
       renderHistorial(document.getElementById("cliHistorial"), datos.abonos, false, null);
     }
 
+    function actualizarBotonesFiltro() {
+      filtroActivos.classList.toggle("active", filtroActual === "activos");
+      filtroBaja.classList.toggle("active", filtroActual === "baja");
+      filtroTodos.classList.toggle("active", filtroActual === "todos");
+    }
+
     function mostrarListaClientes() {
       clienteSeleccionadoId = null;
       vistaCliente.classList.add("hidden");
+      vistaAuth.classList.add("hidden");
       vistaAdmin.classList.remove("hidden");
+
       panelLista.classList.remove("hidden");
       panelFormularioNuevo.classList.add("hidden");
       panelDetalleCliente.classList.add("hidden");
+      actualizarBotonesFiltro();
 
-      const clientes = cargarClientes();
-      if (!clientes.length) {
-        listaClientes.innerHTML = `<div class="empty-msg">Aún no tienes clientes registrados. Toca "+ Agregar Nuevo Cliente" para comenzar.</div>`;
+      const todos = cargarClientes();
+      const filtrados = todos.filter(c => {
+        if (filtroActual === "activos") return c.estado !== "baja";
+        if (filtroActual === "baja") return c.estado === "baja";
+        return true;
+      });
+
+      if (!filtrados.length) {
+        const msgVacio = filtroActual === "baja"
+          ? "No hay clientes dados de baja."
+          : "Aún no tienes clientes activos. Toca \"+ Agregar Nuevo Cliente\" para comenzar.";
+        listaClientes.innerHTML = `<div class="empty-msg">${msgVacio}</div>`;
         return;
       }
 
-      listaClientes.innerHTML = clientes
+      listaClientes.innerHTML = filtrados
         .map(c => {
           const wa = c.whatsapp ? `WA: +${escapeHtml(c.whatsapp)}` : "Sin WhatsApp";
-          const estadoBadge = c.saldo <= 0
-            ? `<span class="badge badge-ok">Pagado</span>`
-            : `<span class="badge">Pendiente</span>`;
+          let estadoBadge = `<span class="badge">Pendiente</span>`;
+          if (c.estado === "baja") {
+            estadoBadge = `<span class="badge badge-baja">Dado de baja</span>`;
+          } else if (c.saldo <= 0) {
+            estadoBadge = `<span class="badge badge-ok">Cancelado</span>`;
+          }
 
           return `
             <div class="cliente-item" data-id="${escapeHtml(c.id)}">
@@ -686,7 +990,9 @@
     function mostrarFormularioNuevo() {
       clienteSeleccionadoId = null;
       vistaCliente.classList.add("hidden");
+      vistaAuth.classList.add("hidden");
       vistaAdmin.classList.remove("hidden");
+
       panelLista.classList.add("hidden");
       panelFormularioNuevo.classList.remove("hidden");
       panelDetalleCliente.classList.add("hidden");
@@ -702,10 +1008,30 @@
 
       clienteSeleccionadoId = prestamo.id;
       vistaCliente.classList.add("hidden");
+      vistaAuth.classList.add("hidden");
       vistaAdmin.classList.remove("hidden");
+
       panelLista.classList.add("hidden");
       panelFormularioNuevo.classList.add("hidden");
       panelDetalleCliente.classList.remove("hidden");
+
+      const badge = document.getElementById("detEstadoBadge");
+      if (prestamo.estado === "baja") {
+        badge.className = "badge badge-baja";
+        badge.textContent = prestamo.fechaBaja ? `Dado de baja (${prestamo.fechaBaja})` : "Dado de baja";
+        btnDarBaja.classList.add("hidden");
+        formAbono.classList.add("hidden");
+      } else if (prestamo.saldo <= 0) {
+        badge.className = "badge badge-ok";
+        badge.textContent = "Cancelado por completo — Listo para dar de baja";
+        btnDarBaja.classList.remove("hidden");
+        formAbono.classList.add("hidden");
+      } else {
+        badge.className = "badge";
+        badge.textContent = "Préstamo activo";
+        btnDarBaja.classList.remove("hidden");
+        formAbono.classList.remove("hidden");
+      }
 
       const waTexto = prestamo.whatsapp ? `WA: +${prestamo.whatsapp}` : "Sin WhatsApp";
       document.getElementById("detTituloCliente").textContent = prestamo.cliente;
@@ -719,9 +1045,56 @@
       renderHistorial(document.getElementById("admHistorial"), prestamo.abonos, true, prestamo);
     }
 
+    function mostrarAdmin() {
+      const user = obtenerUsuarioRegistrado();
+      if (!user || !tieneSesionActiva()) {
+        mostrarAuth();
+        return;
+      }
+      usuarioActualTexto.textContent = `Cuenta: ${user.email}`;
+      mostrarListaClientes();
+    }
+
+    filtroActivos.addEventListener("click", () => {
+      filtroActual = "activos";
+      mostrarListaClientes();
+    });
+
+    filtroBaja.addEventListener("click", () => {
+      filtroActual = "baja";
+      mostrarListaClientes();
+    });
+
+    filtroTodos.addEventListener("click", () => {
+      filtroActual = "todos";
+      mostrarListaClientes();
+    });
+
     btnIrNuevoCliente.addEventListener("click", mostrarFormularioNuevo);
     btnCancelarNuevo.addEventListener("click", mostrarListaClientes);
     btnVolverLista.addEventListener("click", mostrarListaClientes);
+
+    btnDarBaja.addEventListener("click", () => {
+      if (!clienteSeleccionadoId) return;
+      const clientes = cargarClientes();
+      const idx = clientes.findIndex(c => c.id === clienteSeleccionadoId);
+      if (idx === -1) return;
+
+      const actual = clientes[idx];
+      const aviso = actual.saldo > 0
+        ? `Aún tiene un saldo pendiente de ${formatoBs(actual.saldo)}. ¿Deseas dar de baja a ${actual.cliente} de todas formas?`
+        : `¿Confirmas dar de baja a ${actual.cliente} por haber terminado de cancelar?`;
+
+      if (!confirm(aviso)) return;
+
+      actual.estado = "baja";
+      actual.fechaBaja = fechaHoraActual();
+      clientes[idx] = actual;
+      guardarClientes(clientes);
+
+      filtroActual = "baja";
+      mostrarListaClientes();
+    });
 
     formInicio.addEventListener("submit", e => {
       e.preventDefault();
@@ -738,6 +1111,8 @@
         total: Number(total.toFixed(2)),
         totalAbonado: 0,
         saldo: Number(total.toFixed(2)),
+        estado: "activo",
+        fechaBaja: "",
         abonos: []
       };
 
@@ -758,6 +1133,8 @@
       if (idx === -1) return;
 
       const actual = clientes[idx];
+      if (actual.estado === "baja") return;
+
       const monto = Number(Number(document.getElementById("montoAbono").value).toFixed(2));
       const detalleInput = document.getElementById("detalleAbono").value.trim();
       const enviarWa = document.getElementById("autoWhatsapp").checked;
@@ -804,7 +1181,7 @@
           return;
         }
       }
-      mostrarListaClientes();
+      mostrarAdmin();
     }
 
     window.addEventListener("hashchange", inicializarApp);
