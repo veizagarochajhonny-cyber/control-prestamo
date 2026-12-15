@@ -768,13 +768,22 @@
 
     function construirMensajeWhatsapp(prestamo, ultimoAbono) {
       const linkConsulta = construirLinkConsulta(prestamo);
+      const estadoTexto = prestamo.saldo <= 0
+        ? "Préstamo cancelado por completo"
+        : `Saldo pendiente: ${formatoBs(prestamo.saldo)}`;
+
       return [
-        `Hola ${prestamo.cliente}, se registró tu abono:`,
-        `• Monto abonado: ${formatoBs(ultimoAbono.monto)}`,
-        `• Fecha y hora: ${ultimoAbono.fechaHora}`,
-        `• Detalle: ${ultimoAbono.detalle}`,
-        `• Saldo que aún debes: ${formatoBs(prestamo.saldo)}`,
-        `• Ver historial y saldo: ${linkConsulta}`
+        `*COMPROBANTE DE ABONO (Bs.)*`,
+        `Hola *${prestamo.cliente}*, registramos tu pago:`,
+        `• *Abono:* ${formatoBs(ultimoAbono.monto)}`,
+        `• *Fecha y hora:* ${ultimoAbono.fechaHora}`,
+        `• *Detalle:* ${ultimoAbono.detalle}`,
+        `• *Total del préstamo:* ${formatoBs(prestamo.total)}`,
+        `• *Total abonado:* ${formatoBs(prestamo.totalAbonado)}`,
+        `• *${estadoTexto}*`,
+        ``,
+        `Consulta tu saldo e historial aquí (solo lectura):`,
+        `${linkConsulta}`
       ].join("\n");
     }
 
