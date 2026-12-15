@@ -144,6 +144,11 @@
       margin-top: 12px;
     }
 
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
     .btn-primary {
       background: var(--primary);
       color: #fff;
@@ -362,12 +367,12 @@
 </head>
 <body>
   <div class="container">
-    <!-- VISTA DE SOLO LECTURA PARA EL CLIENTE (#consulta=...) -->
+    <!-- VISTA DE SOLO LECTURA PARA EL CLIENTE (?token=...) -->
     <section id="vistaCliente" class="hidden">
       <div class="card">
         <div class="badge">Vista de consulta del cliente (solo lectura)</div>
         <h1>Estado de Préstamo (Bs.)</h1>
-        <p id="cliInfo" class="subtitle"></p>
+        <p id="cliInfo" class="subtitle">Cargando información...</p>
 
         <div class="saldo-box">
           <div class="saldo-label">Monto que aún debes</div>
@@ -394,7 +399,6 @@
         <h1>Control de Préstamos (Bs.)</h1>
         <p id="authSubtitulo" class="subtitle"></p>
 
-        <!-- REGISTRO INICIAL -->
         <form id="formRegistro" class="hidden">
           <label for="regCorreo">Correo electrónico</label>
           <input id="regCorreo" type="email" placeholder="tu@correo.com" required autocomplete="email" />
@@ -409,7 +413,6 @@
           <button type="submit" class="btn-primary">Crear Cuenta y Entrar</button>
         </form>
 
-        <!-- INICIO DE SESIÓN -->
         <form id="formLogin" class="hidden">
           <label for="loginCorreo">Correo electrónico</label>
           <input id="loginCorreo" type="email" placeholder="tu@correo.com" required autocomplete="email" />
@@ -449,7 +452,7 @@
       <!-- FORMULARIO PARA AGREGAR NUEVO CLIENTE -->
       <div id="panelFormularioNuevo" class="card hidden">
         <h1>Nuevo Cliente / Préstamo</h1>
-        <p class="subtitle">Se guardará en tu lista de clientes en Bs.</p>
+        <p class="subtitle">Se guardará en la nube con enlace corto para el cliente.</p>
 
         <form id="formInicio">
           <label for="nombreCliente">Nombre del cliente</label>
@@ -461,7 +464,7 @@
           <label for="montoTotal">Monto total a cobrar (con interés) en Bs.</label>
           <input id="montoTotal" type="number" step="0.01" min="0.01" placeholder="Ej. 18000" required />
 
-          <button type="submit" class="btn-primary">Guardar y Abrir Préstamo</button>
+          <button id="btnGuardarNuevo" type="submit" class="btn-primary">Guardar y Abrir Préstamo</button>
         </form>
 
         <button id="btnCancelarNuevo" type="button" class="btn-secondary">Volver a la Lista de Clientes</button>
@@ -492,10 +495,10 @@
 
             <label class="checkbox-row">
               <input id="autoWhatsapp" type="checkbox" checked />
-              <span>Abrir WhatsApp con comprobante y link al registrar</span>
+              <span>Abrir WhatsApp con comprobante y link corto al registrar</span>
             </label>
 
-            <button type="submit" class="btn-success">Registrar Abono</button>
+            <button id="btnGuardarAbono" type="submit" class="btn-success">Registrar Abono</button>
           </form>
 
           <button id="btnDarBaja" type="button" class="btn-warning hidden">Dar de Baja (Cliente Canceló)</button>
@@ -514,9 +517,10 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "control_prestamo_bs_clientes_v3";
-    const LEGACY_STORAGE_KEY_V2 = "control_prestamo_bs_clientes_v2";
-    const LEGACY_STORAGE_KEY_V1 = "control_prestamo_bs_activo_v1";
+    const SUPABASE_URL = "https://ixjbwywynulddcywkuhi.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_uSa6L3iNKW_vh64egyoT_Q_q7OCQwGF";
+    const TABLA = "prestamos_bs";
+
     const AUTH_USER_KEY = "control_prestamo_auth_user_v1";
     const AUTH_SESSION_KEY = "control_prestamo_auth_session_v1";
 
@@ -544,12 +548,15 @@
     const panelDetalleCliente = document.getElementById("panelDetalleCliente");
 
     const formInicio = document.getElementById("formInicio");
+    const btnGuardarNuevo = document.getElementById("btnGuardarNuevo");
     const formAbono = document.getElementById("formAbono");
+    const btnGuardarAbono = document.getElementById("btnGuardarAbono");
     const btnIrNuevoCliente = document.getElementById("btnIrNuevoCliente");
     const btnCancelarNuevo = document.getElementById("btnCancelarNuevo");
     const btnVolverLista = document.getElementById("btnVolverLista");
     const btnDarBaja = document.getElementById("btnDarBaja");
 
+    let clientesCache = [];
     let clienteSeleccionadoId = null;
     let filtroActual = "activos";
 
@@ -570,631 +577,4 @@
       });
       const hora = ahora.toLocaleTimeString("es-BO", {
         hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: true
-      });
-      return `${fecha} - ${hora}`;
-    }
-
-    function obtenerUrlBaseAutomatica() {
-      return window.location.origin + window.location.pathname;
-    }
-
-    async function hashCredencial(texto) {
-      if (window.crypto && window.crypto.subtle) {
-        const data = new TextEncoder().encode(texto);
-        const digest = await window.crypto.subtle.digest("SHA-256", data);
-        return Array.from(new Uint8Array(digest))
-          .map(b => b.toString(16).padStart(2, "0"))
-          .join("");
-      }
-      return btoa(unescape(encodeURIComponent(texto)));
-    }
-
-    function obtenerUsuarioRegistrado() {
-      try {
-        const raw = localStorage.getItem(AUTH_USER_KEY);
-        return raw ? JSON.parse(raw) : null;
-      } catch (e) {
-        return null;
-      }
-    }
-
-    function tieneSesionActiva() {
-      const user = obtenerUsuarioRegistrado();
-      if (!user) return false;
-      return localStorage.getItem(AUTH_SESSION_KEY) === user.email;
-    }
-
-    function mostrarError(el, msg) {
-      el.textContent = msg;
-      el.classList.remove("hidden");
-    }
-
-    function limpiarError(el) {
-      el.textContent = "";
-      el.classList.add("hidden");
-    }
-
-    function mostrarAuth() {
-      vistaCliente.classList.add("hidden");
-      vistaAdmin.classList.add("hidden");
-      vistaAuth.classList.remove("hidden");
-
-      const user = obtenerUsuarioRegistrado();
-      limpiarError(regError);
-      limpiarError(loginError);
-
-      if (!user) {
-        authSubtitulo.textContent = "Regístrate con tu correo y contraseña para usar la aplicación.";
-        formRegistro.classList.remove("hidden");
-        formLogin.classList.add("hidden");
-      } else {
-        authSubtitulo.textContent = "Inicia sesión con tu correo y contraseña registrados.";
-        formRegistro.classList.add("hidden");
-        formLogin.classList.remove("hidden");
-        document.getElementById("loginCorreo").value = user.email || "";
-        document.getElementById("loginPassword").value = "";
-      }
-    }
-
-    formRegistro.addEventListener("submit", async e => {
-      e.preventDefault();
-      limpiarError(regError);
-
-      const email = document.getElementById("regCorreo").value.trim().toLowerCase();
-      const pass1 = document.getElementById("regPassword").value;
-      const pass2 = document.getElementById("regPassword2").value;
-
-      if (!email) {
-        mostrarError(regError, "Ingresa un correo electrónico válido.");
-        return;
-      }
-      if (pass1.length < 6) {
-        mostrarError(regError, "La contraseña debe tener al menos 6 caracteres.");
-        return;
-      }
-      if (pass1 !== pass2) {
-        mostrarError(regError, "Las contraseñas no coinciden.");
-        return;
-      }
-
-      const passHash = await hashCredencial(`${email}::${pass1}`);
-      localStorage.setItem(AUTH_USER_KEY, JSON.stringify({ email, passHash }));
-      localStorage.setItem(AUTH_SESSION_KEY, email);
-
-      formRegistro.reset();
-      mostrarAdmin();
-    });
-
-    formLogin.addEventListener("submit", async e => {
-      e.preventDefault();
-      limpiarError(loginError);
-
-      const user = obtenerUsuarioRegistrado();
-      if (!user) {
-        mostrarAuth();
-        return;
-      }
-
-      const email = document.getElementById("loginCorreo").value.trim().toLowerCase();
-      const pass = document.getElementById("loginPassword").value;
-      const passHash = await hashCredencial(`${email}::${pass}`);
-
-      if (email !== user.email || passHash !== user.passHash) {
-        mostrarError(loginError, "Correo o contraseña incorrectos.");
-        return;
-      }
-
-      localStorage.setItem(AUTH_SESSION_KEY, user.email);
-      mostrarAdmin();
-    });
-
-    btnResetCuenta.addEventListener("click", () => {
-      const confirmar = confirm("¿Deseas borrar la cuenta registrada en este navegador para crear otra?");
-      if (!confirmar) return;
-      localStorage.removeItem(AUTH_USER_KEY);
-      localStorage.removeItem(AUTH_SESSION_KEY);
-      mostrarAuth();
-    });
-
-    btnCerrarSesion.addEventListener("click", () => {
-      localStorage.removeItem(AUTH_SESSION_KEY);
-      mostrarAuth();
-    });
-
-    function codificarEstado(prestamo) {
-      const payload = {
-        c: prestamo.cliente,
-        t: prestamo.total,
-        a: prestamo.abonos.map(p => ({
-          m: p.monto,
-          d: p.detalle,
-          f: p.fechaHora,
-          s: p.saldoRestante
-        }))
-      };
-      const json = JSON.stringify(payload);
-      const bytes = new TextEncoder().encode(json);
-      let bin = "";
-      for (let i = 0; i < bytes.length; i++) {
-        bin += String.fromCharCode(bytes[i]);
-      }
-      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    }
-
-    function decodificarEstado(token) {
-      try {
-        let base64 = token.replace(/-/g, "+").replace(/_/g, "/");
-        while (base64.length % 4) base64 += "=";
-        const bin = atob(base64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) {
-          bytes[i] = bin.charCodeAt(i);
-        }
-        const json = new TextDecoder().decode(bytes);
-        const data = JSON.parse(json);
-        if (!data || typeof data.c !== "string" || typeof data.t !== "number") return null;
-
-        const abonos = Array.isArray(data.a)
-          ? data.a.map(p => ({
-              monto: Number(p.m) || 0,
-              detalle: typeof p.d === "string" && p.d.trim() ? p.d.trim() : "Abono registrado",
-              fechaHora: typeof p.f === "string" ? p.f : "",
-              saldoRestante: Number(p.s) || 0
-            }))
-          : [];
-
-        const totalAbonado = abonos.reduce((acc, p) => acc + p.monto, 0);
-        const saldo = Math.max(0, Number((data.t - totalAbonado).toFixed(2)));
-
-        return {
-          cliente: data.c,
-          total: Number(data.t),
-          totalAbonado: Number(totalAbonado.toFixed(2)),
-          saldo,
-          abonos
-        };
-      } catch (e) {
-        return null;
-      }
-    }
-
-    function construirLinkConsulta(prestamo) {
-      const base = obtenerUrlBaseAutomatica();
-      return `${base}#consulta=${codificarEstado(prestamo)}`;
-    }
-
-    function construirMensajeWhatsapp(prestamo, ultimoAbono) {
-      const linkConsulta = construirLinkConsulta(prestamo);
-
-      return [
-        `👑💰 *Control de Préstamos - Comprobante*`,
-        ``,
-        `Hola *${prestamo.cliente}*, se registró un nuevo abono:`,
-        ``,
-        `📝 *Detalle:* ${ultimoAbono.detalle}`,
-        `💵 *Monto abonado:* ${formatoBs(ultimoAbono.monto)}`,
-        `📌 *Saldo Total:* ${formatoBs(prestamo.saldo)}`,
-        `🕒 *Fecha y hora:* ${ultimoAbono.fechaHora}`,
-        ``,
-        `➡️📱 *Ver detalle e historial de cuenta aquí:*`,
-        `${linkConsulta}`
-      ].join("\n");
-    }
-
-    function abrirWhatsappConMensaje(telefonoLimpio, mensaje) {
-      const textoCodificado = encodeURIComponent(mensaje);
-      const urlWa = telefonoLimpio
-        ? `https://wa.me/${telefonoLimpio}?text=${textoCodificado}`
-        : `https://wa.me/?text=${textoCodificado}`;
-      window.open(urlWa, "_blank", "noopener,noreferrer");
-    }
-
-    function normalizarCliente(c) {
-      return {
-        id: c.id || ("cli_" + Date.now() + "_" + Math.floor(Math.random() * 1000)),
-        cliente: c.cliente || "Cliente",
-        whatsapp: c.whatsapp || "",
-        total: Number(c.total) || 0,
-        totalAbonado: Number(c.totalAbonado) || 0,
-        saldo: Number(c.saldo) || 0,
-        estado: c.estado === "baja" ? "baja" : "activo",
-        fechaBaja: c.fechaBaja || "",
-        abonos: Array.isArray(c.abonos) ? c.abonos : []
-      };
-    }
-
-    function cargarClientes() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) return parsed.map(normalizarCliente);
-        }
-
-        const v2Raw = localStorage.getItem(LEGACY_STORAGE_KEY_V2);
-        if (v2Raw) {
-          const v2List = JSON.parse(v2Raw);
-          if (Array.isArray(v2List)) {
-            const migrados = v2List.map(normalizarCliente);
-            guardarClientes(migrados);
-            localStorage.removeItem(LEGACY_STORAGE_KEY_V2);
-            return migrados;
-          }
-        }
-
-        const v1Raw = localStorage.getItem(LEGACY_STORAGE_KEY_V1);
-        if (v1Raw) {
-          const v1 = JSON.parse(v1Raw);
-          if (v1 && v1.cliente) {
-            const migrados = [normalizarCliente(v1)];
-            guardarClientes(migrados);
-            localStorage.removeItem(LEGACY_STORAGE_KEY_V1);
-            return migrados;
-          }
-        }
-
-        return [];
-      } catch (e) {
-        return [];
-      }
-    }
-
-    function guardarClientes(clientes) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(clientes));
-    }
-
-    function buscarClientePorId(id) {
-      return cargarClientes().find(c => c.id === id) || null;
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function renderHistorial(contenedor, abonos, permitirWhatsapp, prestamoActual) {
-      if (!abonos.length) {
-        contenedor.innerHTML = `<div class="empty-msg">Aún no se han registrado abonos.</div>`;
-        return;
-      }
-
-      contenedor.innerHTML = abonos
-        .slice()
-        .reverse()
-        .map((pago, idxInvertido) => {
-          const indiceOriginal = abonos.length - 1 - idxInvertido;
-          const botonWa = permitirWhatsapp
-            ? `<button type="button" class="btn-wa-small" data-idx="${indiceOriginal}">Enviar WhatsApp</button>`
-            : "";
-
-          return `
-            <div class="pago-item">
-              <div>
-                <div class="pago-detalle">${escapeHtml(pago.detalle)}</div>
-                <div class="pago-fecha">${escapeHtml(pago.fechaHora)}</div>
-                ${botonWa}
-              </div>
-              <div class="pago-montos">
-                <div class="pago-restado">- ${formatoBs(pago.monto)}</div>
-                <div class="pago-saldo">Debe aún: ${formatoBs(pago.saldoRestante)}</div>
-              </div>
-            </div>
-          `;
-        })
-        .join("");
-
-      if (permitirWhatsapp && prestamoActual) {
-        contenedor.querySelectorAll(".btn-wa-small").forEach(btn => {
-          btn.addEventListener("click", () => {
-            const idx = Number(btn.getAttribute("data-idx"));
-            const pagoSeleccionado = prestamoActual.abonos[idx];
-            if (!pagoSeleccionado) return;
-            const msg = construirMensajeWhatsapp(prestamoActual, pagoSeleccionado);
-            abrirWhatsappConMensaje(prestamoActual.whatsapp, msg);
-          });
-        });
-      }
-    }
-
-    function renderVistaCliente(datos) {
-      vistaAuth.classList.add("hidden");
-      vistaAdmin.classList.add("hidden");
-      vistaCliente.classList.remove("hidden");
-
-      document.getElementById("cliInfo").textContent = `Cliente: ${datos.cliente}`;
-      document.getElementById("cliSaldo").textContent = formatoBs(datos.saldo);
-      document.getElementById("cliTotal").textContent = `Total: ${formatoBs(datos.total)}`;
-      document.getElementById("cliAbonado").textContent = `Abonado: ${formatoBs(datos.totalAbonado)}`;
-      document.getElementById("cliConteo").textContent = `${datos.abonos.length} pago(s)`;
-
-      renderHistorial(document.getElementById("cliHistorial"), datos.abonos, false, null);
-    }
-
-    function actualizarBotonesFiltro() {
-      filtroActivos.classList.toggle("active", filtroActual === "activos");
-      filtroBaja.classList.toggle("active", filtroActual === "baja");
-      filtroTodos.classList.toggle("active", filtroActual === "todos");
-    }
-
-    function mostrarListaClientes() {
-      clienteSeleccionadoId = null;
-      vistaCliente.classList.add("hidden");
-      vistaAuth.classList.add("hidden");
-      vistaAdmin.classList.remove("hidden");
-
-      panelLista.classList.remove("hidden");
-      panelFormularioNuevo.classList.add("hidden");
-      panelDetalleCliente.classList.add("hidden");
-      actualizarBotonesFiltro();
-
-      const todos = cargarClientes();
-      const filtrados = todos.filter(c => {
-        if (filtroActual === "activos") return c.estado !== "baja";
-        if (filtroActual === "baja") return c.estado === "baja";
-        return true;
-      });
-
-      if (!filtrados.length) {
-        const msgVacio = filtroActual === "baja"
-          ? "No hay clientes dados de baja."
-          : "Aún no tienes clientes activos. Toca \"+ Agregar Nuevo Cliente\" para comenzar.";
-        listaClientes.innerHTML = `<div class="empty-msg">${msgVacio}</div>`;
-        return;
-      }
-
-      listaClientes.innerHTML = filtrados
-        .map(c => {
-          const wa = c.whatsapp ? `WA: +${escapeHtml(c.whatsapp)}` : "Sin WhatsApp";
-          let estadoBadge = `<span class="badge">Pendiente</span>`;
-          if (c.estado === "baja") {
-            estadoBadge = `<span class="badge badge-baja">Dado de baja</span>`;
-          } else if (c.saldo <= 0) {
-            estadoBadge = `<span class="badge badge-ok">Cancelado</span>`;
-          }
-
-          return `
-            <div class="cliente-item" data-id="${escapeHtml(c.id)}">
-              <div>
-                ${estadoBadge}
-                <div class="cliente-nombre">${escapeHtml(c.cliente)}</div>
-                <div class="cliente-meta">${wa} • ${c.abonos.length} abono(s)</div>
-              </div>
-              <div class="cliente-derecha">
-                <div class="cliente-meta">Debe:</div>
-                <div class="cliente-saldo">${formatoBs(c.saldo)}</div>
-                <button type="button" class="btn-mini-danger" data-del="${escapeHtml(c.id)}">Eliminar</button>
-              </div>
-            </div>
-          `;
-        })
-        .join("");
-
-      listaClientes.querySelectorAll(".cliente-item").forEach(item => {
-        item.addEventListener("click", () => {
-          const id = item.getAttribute("data-id");
-          abrirDetalleCliente(id);
-        });
-      });
-
-      listaClientes.querySelectorAll("[data-del]").forEach(btnDel => {
-        btnDel.addEventListener("click", e => {
-          e.stopPropagation();
-          const id = btnDel.getAttribute("data-del");
-          const actualizados = cargarClientes().filter(c => c.id !== id);
-          guardarClientes(actualizados);
-          mostrarListaClientes();
-        });
-      });
-    }
-
-    function mostrarFormularioNuevo() {
-      clienteSeleccionadoId = null;
-      vistaCliente.classList.add("hidden");
-      vistaAuth.classList.add("hidden");
-      vistaAdmin.classList.remove("hidden");
-
-      panelLista.classList.add("hidden");
-      panelFormularioNuevo.classList.remove("hidden");
-      panelDetalleCliente.classList.add("hidden");
-      formInicio.reset();
-    }
-
-    function abrirDetalleCliente(id) {
-      const prestamo = buscarClientePorId(id);
-      if (!prestamo) {
-        mostrarListaClientes();
-        return;
-      }
-
-      clienteSeleccionadoId = prestamo.id;
-      vistaCliente.classList.add("hidden");
-      vistaAuth.classList.add("hidden");
-      vistaAdmin.classList.remove("hidden");
-
-      panelLista.classList.add("hidden");
-      panelFormularioNuevo.classList.add("hidden");
-      panelDetalleCliente.classList.remove("hidden");
-
-      const saldoCero = Number(prestamo.saldo) <= 0;
-      const badge = document.getElementById("detEstadoBadge");
-
-      if (prestamo.estado === "baja") {
-        badge.className = "badge badge-baja";
-        badge.textContent = prestamo.fechaBaja ? `Dado de baja (${prestamo.fechaBaja})` : "Dado de baja";
-        btnDarBaja.classList.add("hidden");
-        formAbono.classList.add("hidden");
-      } else if (saldoCero) {
-        badge.className = "badge badge-ok";
-        badge.textContent = "Cancelado por completo (Bs. 0,00) — Listo para dar de baja";
-        btnDarBaja.classList.remove("hidden");
-        formAbono.classList.add("hidden");
-      } else {
-        badge.className = "badge";
-        badge.textContent = "Préstamo activo";
-        btnDarBaja.classList.add("hidden");
-        formAbono.classList.remove("hidden");
-      }
-
-      const waTexto = prestamo.whatsapp ? `WA: +${prestamo.whatsapp}` : "Sin WhatsApp";
-      document.getElementById("detTituloCliente").textContent = prestamo.cliente;
-      document.getElementById("detSubtituloCliente").textContent = waTexto;
-
-      document.getElementById("admSaldo").textContent = formatoBs(prestamo.saldo);
-      document.getElementById("admTotal").textContent = `Total Inicial: ${formatoBs(prestamo.total)}`;
-      document.getElementById("admAbonado").textContent = `Abonado: ${formatoBs(prestamo.totalAbonado)}`;
-      document.getElementById("admConteo").textContent = `${prestamo.abonos.length} pago(s)`;
-
-      renderHistorial(document.getElementById("admHistorial"), prestamo.abonos, true, prestamo);
-    }
-
-    function mostrarAdmin() {
-      const user = obtenerUsuarioRegistrado();
-      if (!user || !tieneSesionActiva()) {
-        mostrarAuth();
-        return;
-      }
-      usuarioActualTexto.textContent = `Cuenta: ${user.email}`;
-      mostrarListaClientes();
-    }
-
-    filtroActivos.addEventListener("click", () => {
-      filtroActual = "activos";
-      mostrarListaClientes();
-    });
-
-    filtroBaja.addEventListener("click", () => {
-      filtroActual = "baja";
-      mostrarListaClientes();
-    });
-
-    filtroTodos.addEventListener("click", () => {
-      filtroActual = "todos";
-      mostrarListaClientes();
-    });
-
-    btnIrNuevoCliente.addEventListener("click", mostrarFormularioNuevo);
-    btnCancelarNuevo.addEventListener("click", mostrarListaClientes);
-    btnVolverLista.addEventListener("click", mostrarListaClientes);
-
-    btnDarBaja.addEventListener("click", () => {
-      if (!clienteSeleccionadoId) return;
-      const clientes = cargarClientes();
-      const idx = clientes.findIndex(c => c.id === clienteSeleccionadoId);
-      if (idx === -1) return;
-
-      const actual = clientes[idx];
-      if (Number(actual.saldo) > 0) {
-        alert("Solo puedes dar de baja a un cliente cuando su monto adeudado sea Bs. 0,00.");
-        return;
-      }
-
-      if (!confirm(`¿Confirmas dar de baja a ${actual.cliente} porque ya canceló todo su saldo?`)) return;
-
-      actual.estado = "baja";
-      actual.fechaBaja = fechaHoraActual();
-      clientes[idx] = actual;
-      guardarClientes(clientes);
-
-      filtroActual = "baja";
-      mostrarListaClientes();
-    });
-
-    formInicio.addEventListener("submit", e => {
-      e.preventDefault();
-      const cliente = document.getElementById("nombreCliente").value.trim();
-      const whatsapp = document.getElementById("whatsappCliente").value.replace(/\D/g, "");
-      const total = Number(document.getElementById("montoTotal").value);
-
-      if (!cliente || !(total > 0)) return;
-
-      const nuevoPrestamo = {
-        id: "cli_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
-        cliente,
-        whatsapp,
-        total: Number(total.toFixed(2)),
-        totalAbonado: 0,
-        saldo: Number(total.toFixed(2)),
-        estado: "activo",
-        fechaBaja: "",
-        abonos: []
-      };
-
-      const clientes = cargarClientes();
-      clientes.unshift(nuevoPrestamo);
-      guardarClientes(clientes);
-
-      formInicio.reset();
-      abrirDetalleCliente(nuevoPrestamo.id);
-    });
-
-    formAbono.addEventListener("submit", e => {
-      e.preventDefault();
-      if (!clienteSeleccionadoId) return;
-
-      const clientes = cargarClientes();
-      const idx = clientes.findIndex(c => c.id === clienteSeleccionadoId);
-      if (idx === -1) return;
-
-      const actual = clientes[idx];
-      if (actual.estado === "baja") return;
-
-      const monto = Number(Number(document.getElementById("montoAbono").value).toFixed(2));
-      const detalleInput = document.getElementById("detalleAbono").value.trim();
-      const enviarWa = document.getElementById("autoWhatsapp").checked;
-
-      if (!(monto > 0)) return;
-      if (monto > actual.saldo + 0.0001) {
-        alert("El abono no puede ser mayor al saldo pendiente.");
-        return;
-      }
-
-      const nuevoSaldo = Math.max(0, Number((actual.saldo - monto).toFixed(2)));
-      const nuevoAbonado = Number((actual.totalAbonado + monto).toFixed(2));
-      const registro = {
-        monto,
-        detalle: detalleInput || "Abono registrado",
-        fechaHora: fechaHoraActual(),
-        saldoRestante: nuevoSaldo
-      };
-
-      actual.abonos.push(registro);
-      actual.totalAbonado = nuevoAbonado;
-      actual.saldo = nuevoSaldo;
-
-      clientes[idx] = actual;
-      guardarClientes(clientes);
-
-      formAbono.reset();
-      document.getElementById("autoWhatsapp").checked = enviarWa;
-      abrirDetalleCliente(actual.id);
-
-      if (enviarWa) {
-        const mensaje = construirMensajeWhatsapp(actual, registro);
-        abrirWhatsappConMensaje(actual.whatsapp, mensaje);
-      }
-    });
-
-    function inicializarApp() {
-      const hash = window.location.hash || "";
-      if (hash.startsWith("#consulta=")) {
-        const token = hash.slice("#consulta=".length);
-        const datosCliente = decodificarEstado(token);
-        if (datosCliente) {
-          renderVistaCliente(datosCliente);
-          return;
-        }
-      }
-      mostrarAdmin();
-    }
-
-    window.addEventListener("hashchange", inicializarApp);
-    inicializarApp();
-  </script>
-</body>
-</html>
+        minute
